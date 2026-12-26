@@ -1,0 +1,118 @@
+<!doctype html><html lang="ar" dir="rtl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><title>حديد — مدربك الشخصي</title><link rel="manifest" href="manifest.webmanifest"><link rel="apple-touch-icon" href="icon-192.png"><meta name="theme-color" content="#161a21">
+<style>
+:root{--bg:#161a21;--card:#212732;--line:#38414f;--ink:#eef0f3;--dim:#a3adbc;color-scheme:dark}
+body{margin:0 auto;max-width:720px;padding:12px 12px 90px;background:var(--bg);color:var(--ink);font:16px/1.6 system-ui,"Noto Sans Arabic",Tahoma,sans-serif}
+header h1{font-size:34px;margin:8px 0 0}small{color:var(--dim)}h3,p{margin:6px 0}
+section,details{background:var(--card);border-radius:8px;padding:12px;margin:12px 0;border-inline-start:8px solid var(--line)}
+.up{border-color:#3dbb78}.reps,.keep{border-color:#4c8dff}.hold{border-color:#f0b429}.down{border-color:#e5484d}
+.t{border-inline-start:4px solid;padding-inline-start:8px}
+button,input,select{font:inherit;color:inherit;background:var(--line);border:0;border-radius:6px;padding:8px 10px;margin:3px 0}
+button.on,.go{background:var(--ink);color:var(--bg);font-weight:700}
+.set{display:flex;gap:8px;align-items:center}.set input{flex:1;width:0;text-align:center;font-size:21px}
+nav{position:fixed;bottom:0;inset-inline:0;display:flex;gap:4px;padding:6px 6px calc(6px + env(safe-area-inset-bottom));background:var(--card)}nav button{flex:1}
+table{width:100%;border-collapse:collapse;font-size:14px}td,th{padding:5px 2px;border-bottom:1px solid var(--line);text-align:start}svg{width:100%}
+.grip{display:inline-block;padding:6px 8px;cursor:grab;touch-action:none;user-select:none}.row{padding:6px 0;border-bottom:1px solid var(--line)}.chip{display:inline-block;margin:3px;padding:2px 8px;border:2px solid var(--line);border-radius:6px}
+</style></head><body><main id="app"></main><nav id="nav"></nav>
+<script src="logic.js"></script><script src="editor.js"></script>
+<script>
+const KEY='hadid',$=q=>document.querySelector(q),$$=q=>[...document.querySelectorAll(q)];
+const DEF={log:[],next:0,sub:{},draft:{},bw:83,deload:false,rem:{days:['SA','SU','TU','WE'],time:'18:00',n:3,gap:30}};
+let S=structuredClone(DEF),tab='today',sel=null,flash=false,sid='',metric=0;
+const raw=localStorage.getItem(KEY);
+if(raw)try{S={...S,...JSON.parse(raw)}}catch{localStorage.setItem(KEY+'-corrupt',raw)}
+const save=()=>localStorage.setItem(KEY,JSON.stringify(S));
+migrate();save();
+navigator.storage?.persist?.();
+const today=()=>new Date().toLocaleDateString('en-CA');
+const sessions=()=>S.log.filter(e=>e.type==='w');
+const hist=(id,all)=>sessions().filter(e=>e.ex[id]&&(all||!e.deload)).map(e=>e.ex[id]);
+const info=id=>({...lib(id),...slotOf(id)});
+const nextFor=x=>next(x,hist(x.id),S.bw,sessions().findLast(e=>e.ex[x.id]&&!e.deload)?.rg?.[x.id]);
+const fmt=s=>`<bdi dir="ltr">${s.map(([w,r])=>w+'×'+r).join(' , ')}</bdi>`;
+const ltr=t=>`<bdi dir="ltr">${t}</bdi>`;
+const trained=()=>[...new Set(sessions().flatMap(e=>Object.keys(e.ex)))];
+function trends(){const o={};trained().forEach(id=>{const x=info(id),h=hist(id).slice(-4);if(h.length>1)(o[x.m]??=[]).push(score(x,h.at(-1),S.bw)/score(x,h[0],S.bw)-1)});for(const m in o)o[m]=o[m].reduce((a,b)=>a+b)/o[m].length;return o}
+const exOf=d=>(P().days[d]?.ex||[]).map(s=>({...lib(s.id),...s}));
+const dayName=d=>P().days[d]?.name||'';
+const volume=(x,s)=>s.reduce((a,[w,r])=>a+(w+(x.bw?S.bw:0))*r,0);
+const total=list=>Math.round(list.reduce((t,e)=>t+Object.entries(e.ex).reduce((a,[id,s])=>a+volume(info(id),s),0),0));
+const weekStart=(back=0)=>{const d=new Date();d.setDate(d.getDate()-(d.getDay()+1)%7-7*back);return d.toLocaleDateString('en-CA')};
+
+function vToday(){
+ const D=P().days,target=Math.min(7,D.filter(y=>!y.opt&&!y.off).length)||1,d=sel??P().next,w=sessions(),wk=w.filter(e=>e.date>=weekStart()),first=w.find(isCore),last=w.at(-1);
+ const span=first?Math.min(28,diff(today(),first.date)+1):0,done=w.filter(e=>isCore(e)&&diff(today(),e.date)<28).length;
+ const adh=span?Math.min(100,Math.round(done/Math.max(1,Math.round(span*target/7))*100)):0;
+ let weak=0;
+ const report=Object.keys(last?.ex||{}).map(id=>{const x=info(id),n=nextFor(x),h=hist(id,1);if(!n)return'';if(n.code==='hold'||n.code==='down')weak++;
+  const ch=h.length>1?Math.round((score(x,h.at(-1),S.bw)/score(x,h.at(-2),S.bw)-1)*100):null;
+  return`<p class="t ${n.code}"><b>${x.ar}</b>: ${n.msg}${ch===null?'':` (${ltr((ch>0?'+':'')+ch+'%')} عن السابقة)`}<br><small>الهدف: ${fmt(n.sets)}</small></p>`}).join('');
+ const since=w.slice(w.findLastIndex(e=>e.deload)+1).filter(isCore).length;
+ return`<header><h1>${dayName(P().next)}</h1><p>${D[P().next]?.off?'اليوم راحة حسب برنامجك':readiness(S.log,exOf(P().next).map(x=>x.m),today(),i=>lib(i).m)}</p><small>بعدها: ${dayName(after(P().next))}</small></header>
+ <section>جلسات الأسبوع: <b>${wk.length}</b> من ${target}<br>الحجم المرفوع: <b>${total(wk)}</b> كجم<br>الالتزام (آخر 4 أسابيع): <b>${adh}%</b></section>
+ ${!S.deload&&(since>=24||weak>=3)?'<section class="hold">يُنصح بأسبوع تخفيف حمل. فعّله من الإعدادات.</section>':''}
+ ${report?`<details ${flash?'open':''}><summary>توصيات بعد آخر جلسة</summary>${report}</details>`:''}
+ <div>${D.map((y,i)=>`<button data-day="${i}" class="${i===d?'on':''}">${i+1}. ${y.name}</button>`).join(' ')}</div>
+ ${exOf(d).map(x=>{const n=nextFor(x),l=hist(x.id,1).at(-1),count=S.deload?Math.ceil(x.s/2):x.s;
+  return`<section class="${n?.code||''}"><h3>${x.ar===x.en?'':x.ar} <small><bdi>${x.en}</bdi></small></h3><p><small>${x.m}، ${ltr(count+' × '+x.lo+'-'+x.hi)}، راحة ${x.rest} ثانية، RIR ${ltr(x.rir)}<br>${x.note}</small></p>
+  <p>${l?'آخر مرة: '+fmt(l):'أول مرة: اختر وزنًا يبقي عدة أو عدتين في الاحتياط'}</p>${n?`<p><b>${n.msg}</b></p>`:''}
+  ${[...Array(count)].map((_,i)=>{const t=n?.sets[Math.min(i,n.sets.length-1)],dr=S.draft[x.id]?.[i]||[],tw=t?(S.deload?Math.round(t[0]*.9/x.inc)*x.inc:t[0]):'';
+   return`<div class="set" data-id="${x.id}"><b>${i+1}</b><input type="number" inputmode="decimal" step="any" min="0" aria-label="الوزن" placeholder="كجم" value="${dr[0]??tw}" data-i="${i}" data-f="0"><span>×</span><input type="number" inputmode="numeric" min="0" aria-label="العدات" placeholder="${t?t[1]:x.lo}" value="${dr[1]??''}" data-i="${i}" data-f="1"></div>`}).join('')}</section>`}).join('')}
+ ${D[d]?.off?'<button class="go" data-a="rest">تمت الراحة</button>':`<button class="go" data-a="save">حفظ التمرين</button> <button data-a="done">تمّ دون تسجيل</button> <button data-a="rest">راحة اليوم (تأجيل)</button> <button data-a="skip">تخطي الجلسة</button>`}`;
+}
+const METRICS=[['القوة التقديرية 1RM',(x,s)=>score(x,s,S.bw)],['أعلى وزن',(x,s)=>maxW(s)],['مجموع العدات',(x,s)=>s.reduce((a,v)=>a+v[1],0)],['الحجم (كجم)',volume]];
+function vStats(){
+ const ids=trained();if(!ids.length)return'<p>سجّل أول تمرين لتظهر الرسوم والتقرير.</p>';
+ if(!ids.includes(sid))sid=ids[0];
+ const x=info(sid),rows=sessions().filter(e=>e.ex[sid]),v=rows.map(e=>Math.round(METRICS[metric][1](x,e.ex[sid])*10)/10);
+ const min=Math.min(...v),max=Math.max(...v),pts=v.map((y,i)=>[10+(v.length>1?i/(v.length-1):.5)*300,105-(y-min)/(max-min||1)*85]);
+ const wk=sessions().filter(e=>e.date>=weekStart()),prev=sessions().filter(e=>e.date>=weekStart(1)&&e.date<weekStart()),t=trends(),sets={};
+ wk.forEach(e=>Object.entries(e.ex).forEach(([id,s])=>{const m=info(id).m;sets[m]=(sets[m]||0)+s.length}));
+ return`<section><select id="ex">${ids.map(i=>`<option value="${i}" ${i===sid?'selected':''}>${info(i).en}</option>`).join('')}</select> <select id="met">${METRICS.map(([n],i)=>`<option value="${i}" ${i===metric?'selected':''}>${n}</option>`).join('')}</select>
+ <svg viewBox="0 0 320 125" direction="ltr" fill="#a3adbc" font-size="11"><polyline points="${pts.join(' ')}" fill="none" stroke="#4c8dff" stroke-width="3"/>${pts.map(([a,b])=>`<circle cx="${a}" cy="${b}" r="4" fill="#4c8dff"/>`).join('')}<text x="10" y="12">${max}</text><text x="10" y="122">${min}</text></svg>
+ <table>${rows.slice(-8).reverse().map(e=>`<tr><td>${e.date}<td>${fmt(e.ex[sid])}<td>${Math.round(volume(x,e.ex[sid]))} كجم`).join('')}</table></section>
+ <section><h3>التقرير الأسبوعي</h3><p>${wk.length} جلسات بحجم ${total(wk)} كجم (الأسبوع السابق: ${total(prev)} كجم)</p><table><tr><th>العضلة<th>مجموعات<th>التطور<th>التوصية</tr>${MUSCLES.map(m=>{const c=t[m];return`<tr><td>${m}<td>${sets[m]||0}<td>${c==null?'—':ltr((c*100).toFixed(1)+'%')}<td>${c==null?'بيانات غير كافية':c>.01?'يتطور جيدًا، استمر':c<-.02?'تراجع: راجع النوم والأكل وخفف الإجهاد':'ثابت: ركز على زيادة عدة'}`}).join('')}</table></section>`;
+}
+const AR=['الأحد','الاثنين','الثلاثاء','الأربعاء','الخميس','الجمعة','السبت'];
+const vSet=()=>`<section><h3>التذكيرات</h3>${AR.map((n,i)=>`<label><input type="checkbox" data-wd="${CODES[i]}" ${S.rem.days.includes(CODES[i])?'checked':''}>${n}</label> `).join('')}
+<p><label>الوقت <input type="time" data-r="time" value="${S.rem.time}"></label><br><label>عدد التذكيرات <input type="number" data-r="n" min="1" max="6" value="${S.rem.n}"></label><br><label>الفاصل بالدقائق <input type="number" data-r="gap" min="5" value="${S.rem.gap}"></label></p>
+<button data-a="ics">تنزيل تذكيرات التقويم</button> <button data-a="notify">تفعيل إشعارات المتصفح</button><p><small>تذكيرات التقويم تعمل والتطبيق مغلق. إشعارات المتصفح تعمل فقط أثناء تشغيل التطبيق.</small></p></section>
+<section><label>وزن الجسم <input type="number" data-k="bw" value="${S.bw}"></label><br><label><input type="checkbox" data-k="deload" ${S.deload?'checked':''}> تخفيف الحمل: نصف المجموعات و90% من الوزن</label></section>
+<section><h3>النسخ الاحتياطي</h3><button data-a="export">تصدير البيانات</button><br><label>استيراد نسخة <input type="file" accept=".json" id="imp"></label></section>`;
+const TABS={today:['اليوم',vToday],stats:['التقدم',vStats],plan:['البرنامج',vPlan],set:['الإعدادات',vSet]};
+function render(){$('#app').innerHTML=TABS[tab][1]();$('#nav').innerHTML=Object.entries(TABS).map(([k,[n]])=>`<button data-tab="${k}" class="${k===tab?'on':''}">${n}</button>`).join('')}
+const dl=(name,text,type)=>{const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([text],{type}));a.download=name;a.click()};
+
+document.onclick=e=>{const b=e.target.closest('button');if(!b)return;const{tab:t,day,sub,a}=b.dataset;
+ if(t)tab=t;
+ else if(day)sel=+day;
+ else if(b.dataset.e){if(act(b.dataset)===false)return}
+ else if(a==='save'||a==='done'){const ex={},d=sel??P().next;if(!P().days[d])return;
+  if(a==='save'){$$('.set').forEach(el=>{const[w,r]=[...el.querySelectorAll('input')].map(i=>+i.value);if(r>0)(ex[el.dataset.id]??=[]).push([w||0,r])});
+   if(!Object.keys(ex).length)return alert('أدخل العدات لمجموعة واحدة على الأقل')}
+  S.log.push({date:today(),day:d,type:'w',deload:S.deload,ex,opt:!!P().days[d].opt,rg:Object.fromEntries(exOf(d).map(x=>[x.id,[x.lo,x.hi]]))});if(!P().days[d].opt)P().next=after(d);
+  S.draft={};sel=null;flash=true;save();scrollTo(0,0)}
+ else if(a==='rest'){S.log.push({date:today(),type:'rest'});const d=sel??P().next;if(P().days[d]?.off){P().next=after(d);sel=null}save();alert('سُجلت الراحة')}
+ else if(a==='skip'){if(!confirm('تخطي الجلسة القادمة؟'))return;S.log.push({date:today(),type:'skip'});P().next=after(P().next);S.draft={};sel=null;save()}
+ else if(a==='ics')return dl('hadid-reminders.ics',ics(S.rem),'text/calendar');
+ else if(a==='notify')return window.Notification?Notification.requestPermission().then(p=>alert(p==='granted'?'تم التفعيل':'لم يُمنح الإذن')):alert('المتصفح لا يدعم الإشعارات هنا');
+ else if(a==='export')return dl(`hadid-${today()}.json`,JSON.stringify(S),'application/json');
+ render()};
+document.oninput=e=>{const i=e.target,el=i.closest('.set');if(i.id==='q'){pick.q=i.value;$('#res').innerHTML=results();return}if(!el)return;const d=S.draft[el.dataset.id]??={};(d[i.dataset.i]??=[])[i.dataset.f]=i.value;save()};
+document.onchange=e=>{const i=e.target,{wd,r,k}=i.dataset;
+ if(wd)S.rem.days=i.checked?[...S.rem.days,wd]:S.rem.days.filter(x=>x!==wd);
+ else if(r)S.rem[r]=r==='time'?i.value||'18:00':Math.max(1,+i.value||1);
+ else if(k)S[k]=k==='deload'?i.checked:+i.value||83;
+ else if(i.dataset.p)change(i);
+ else if(i.id==='ex')sid=i.value;
+ else if(i.id==='met')metric=+i.value;
+ else if(i.id==='imp')return i.files[0].text().then(t=>{const d=JSON.parse(t);if(!Array.isArray(d.log))throw 0;S={...structuredClone(DEF),...d};migrate();save();render();alert('تم الاستيراد')}).catch(()=>alert('ملف غير صالح'));
+ else return;
+ save();render()};
+const fired=new Set();
+setInterval(()=>{const r=S.rem,d=new Date(),t=today();
+ if(window.Notification?.permission!=='granted'||!r.days.includes(CODES[d.getDay()])||S.log.some(e=>e.date===t)||P().days[P().next]?.off)return;
+ const[h,m]=r.time.split(':'),k=Math.floor((d.getHours()*60+d.getMinutes()-h*60-m)/r.gap);
+ if(k>=0&&k<r.n&&!fired.has(t+k)){fired.add(t+k);navigator.serviceWorker?.ready.then(g=>g.showNotification('لم تسجل تمرينك بعد',{body:dayName(P().next),icon:'icon-192.png'}))}},30000);
+navigator.serviceWorker?.register('sw.js').catch(()=>{});
+render();
+</script></body></html>
